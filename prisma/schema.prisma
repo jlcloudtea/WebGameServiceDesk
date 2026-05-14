@@ -7,54 +7,156 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Team {
-  id        String        @id @default(cuid())
-  name      String        @unique
-  password  String
-  score     Int           @default(0)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  sessions  GameSession[]
+// ============================================================
+// MODELS
+// ============================================================
+
+model Room {
+  id          String       @id @default(cuid())
+  code        String       @unique @default(cuid())
+  name        String
+  gameMode    String       @default("SOLO") // SOLO, GROUP
+  maxPlayers  Int          @default(6)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  players     Player[]
+  gameSession GameSession?
+
+  @@index([code])
+}
+
+model Player {
+  id           String       @id @default(cuid())
+  nickname     String
+  role         String       @default("SERVICE_DESK_OPERATOR") // PlayerRole enum values as string
+  isBot        Boolean      @default(false)
+  score        Int          @default(0)
+  ticketsResolved Int       @default(0)
+  avgSatisfaction Float     @default(0)
+  roomId       String
+  room         Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  ticketMessages TicketMessage[]
+  ticketActions  TicketAction[]
+
+  @@index([roomId])
 }
 
 model GameSession {
-  id           String            @id @default(cuid())
-  currentRound Int               @default(1)
-  isComplete   Boolean           @default(false)
-  teamId       String
-  team         Team              @relation(fields: [teamId], references: [id])
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
-  messages     ClientMessage[]
-  documents    PlayerDocument[]
+  id              String       @id @default(cuid())
+  missionType     String       @default("FIRST_DAY") // MissionType enum values as string
+  status          String       @default("LOBBY") // GameStatus enum values as string
+  currentWave     Int          @default(1)
+  totalWaves      Int          @default(5)
+  timeElapsed     Int          @default(0) // seconds
+  difficulty      Int          @default(1) // 1-5
+  companyId       String       @default("techguard") // fictional company
+  roomId          String       @unique
+  room            Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  tickets         Ticket[]
+  scores          Score[]
+
+  @@index([roomId])
 }
 
-model ClientMessage {
-  id            String      @id @default(cuid())
-  content       String
-  round         Int
-  isVerbalTrap  Boolean     @default(false)
-  gameSessionId String
-  gameSession   GameSession @relation(fields: [gameSessionId], references: [id])
-  createdAt     DateTime    @default(now())
-}
-
-model PlayerDocument {
-  id              String                @id @default(cuid())
-  documentType    DocumentType
-  content         String                // JSON string holding form fields
-  roundSubmitted  Int
-  scoreEarned     Int                   @default(0)
-  feedback        String                @default("")
+model Ticket {
+  id              String          @id @default(cuid())
+  ticketId        String          // Human-readable: TG-0001
+  title           String
+  description     String
+  category        String          // TicketCategory enum values as string
+  priority        String          @default("MEDIUM") // TicketPriority enum values as string
+  status          String          @default("OPEN") // TicketStatus enum values as string
+  clientName      String
+  clientDepartment String         @default("")
+  clientMood      String          @default("CALM") // ClientMood enum values as string
+  clientPatience  Int             @default(100) // 0-100
+  businessImpact  String          @default("")
+  slaDeadline     DateTime?       // When the SLA expires
+  assignedToId    String?         // Player ID
+  escalatedTo     String?         // Which role it was escalated to (PlayerRole value)
+  resolutionNotes String          @default("")
+  satisfactionRating Int?         // 1-5 after resolution
+  waveNumber      Int             @default(1)
   gameSessionId   String
-  gameSession     GameSession           @relation(fields: [gameSessionId], references: [id])
-  createdAt       DateTime              @default(now())
+  gameSession     GameSession     @relation(fields: [gameSessionId], references: [id], onDelete: Cascade)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  messages        TicketMessage[]
+  actions         TicketAction[]
+
+  @@index([gameSessionId])
+  @@index([status])
+  @@index([assignedToId])
 }
 
-enum DocumentType {
-  CONFIRMATION
-  ADDITIONAL
-  APPROVAL
-  TRAINING
-  USER_DOC
+model TicketMessage {
+  id          String          @id @default(cuid())
+  content     String
+  sender      String          // MessageSender enum values as string
+  senderName  String          @default("")
+  clientMood  String?         // Mood at time of message
+  metadata    String          @default("{}") // JSON: dialogue options, AI context
+  ticketId    String
+  ticket      Ticket          @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  playerId    String?
+  player      Player?         @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+
+  @@index([ticketId])
+}
+
+model TicketAction {
+  id          String          @id @default(cuid())
+  actionType  String          // escalate, resolve, close, reassign, update_priority, kb_search
+  details     String          @default("{}") // JSON with action-specific data
+  pointsDelta Int             @default(0) // Points earned/lost
+  ticketId    String
+  ticket      Ticket          @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  playerId    String?
+  player      Player?         @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+
+  @@index([ticketId])
+  @@index([playerId])
+}
+
+model KnowledgeBaseArticle {
+  id          String          @id @default(cuid())
+  title       String
+  category    String          // TicketCategory enum values as string
+  content     String          // Markdown content
+  keywords    String          // Comma-separated search keywords
+  difficulty  Int             @default(1) // 1-3
+  isPublished Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([category])
+}
+
+model Score {
+  id                String       @id @default(cuid())
+  totalScore        Int          @default(0)
+  ticketsResolved   Int          @default(0)
+  avgSatisfaction   Float        @default(0)
+  slaCompliance     Float        @default(0) // percentage
+  communicationScore Int         @default(0)
+  escalationAccuracy Int         @default(0)
+  documentationScore Int         @default(0)
+  gameSessionId     String
+  gameSession       GameSession  @relation(fields: [gameSessionId], references: [id], onDelete: Cascade)
+  playerId          String
+  createdAt         DateTime     @default(now())
+
+  @@index([gameSessionId])
+  @@index([totalScore])
 }
