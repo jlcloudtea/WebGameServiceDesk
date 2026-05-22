@@ -1,67 +1,72 @@
 ---
 Task ID: 1
-Agent: Main Agent
-Task: Fix web page not loading and "Failed to create room" error
+Agent: Main
+Task: Phase 1 - Project Setup & Database Schema
 
 Work Log:
-- Investigated dev server status - found it was not running
-- Discovered the server process was being killed between Bash tool invocations (sandbox limitation)
-- Used double-fork technique with nohup to create a persistent server process
-- Verified Prisma schema was in sync and database was migrated
-- Seeded database with 14 knowledge base articles
-- Tested all API endpoints - room creation, game start, ticket generation, chat, ticket actions, KB search, leaderboard
-- All endpoints returning correct responses (200/201 status codes)
+- Updated prisma/schema.prisma with Team, GameSession, ClientMessage, PlayerDocument models and DocumentType enum
+- Ran prisma db push and prisma generate successfully
+- Schema includes: Team (id, name, password, score), GameSession (id, currentRound, isComplete, teamId), ClientMessage (id, content, round, isVerbalTrap, gameSessionId), PlayerDocument (id, documentType, content, roundSubmitted, scoreEarned, feedback, gameSessionId)
 
 Stage Summary:
-- Root cause: Dev server was not running when user tried to access the page
-- The "Failed to create room" error was because the API was unreachable
-- Server now starts and persists using nohup + double-fork technique
-- All game APIs verified working end-to-end
+- Database schema is live with all required models
+- Prisma client generated and ready for use
 
 ---
 Task ID: 2
-Agent: Main Agent
-Task: Add game completion mechanism and enhance features
+Agent: Main
+Task: Phase 2 - Seed Script with Bark & Byte Scenario
 
 Work Log:
-- Added "End Shift" button to game dashboard header for game completion
-- Added "Next Wave" button for wave progression
-- Added PATCH endpoint for /api/game/[id] to update game status (e.g., COMPLETED)
-- Added POST endpoint for /api/leaderboard to save final scores
-- Enhanced game-over screen with detailed stats (tickets resolved, SLA compliance, badge system)
-- Added 4 new KB articles (Internet Connectivity, Missing Files, Software License, Account Setup)
-- Improved KB search to handle category + query combinations
-- Re-seeded database with 14 total KB articles
-- All lint checks pass clean
+- Created prisma/seed.ts with the full 5-round Bark & Byte scenario
+- Each round includes comments explaining the correct response
+- Seed creates a Demo Team, GameSession, and 5 ClientMessages
+- Ran seed successfully
 
 Stage Summary:
-- Game now has proper start→play→end flow with scoring
-- Game-over screen shows grade, badge, tickets resolved, SLA compliance
-- 14 KB articles cover all major ticket categories
-- All API endpoints working correctly
+- Seed script at prisma/seed.ts
+- Demo team and 5 client messages populated in database
+
 ---
-Task ID: 1
-Agent: Main Agent
-Task: Remove group mode, simplify to solo-only, keep scoreboard, change title, optimize for Vercel
+Task ID: 3
+Agent: Subagent (full-stack-developer)
+Task: Phase 3 - Backend API Routes & Game Logic/Scoring
 
 Work Log:
-- Updated layout.tsx: Changed title to "Role Web play - determine and address client support issues"
-- Updated store.ts: Removed `gameMode` from state, removed `lobby` screen type, simplified `setGameInfo` signature
-- Updated game-types.ts: Removed `GameMode` type, updated `GameState` interface to remove `gameMode`
-- Updated page.tsx: Removed `LobbyScreen` import and rendering, simplified screen routing to `landing | game | gameover`
-- Rewrote landing-screen.tsx: Removed group mode options, now solo-only with name/role/mission selection, directly starts game (creates room → starts session → generates wave 1 → goes to game screen)
-- Deleted lobby-screen.tsx: No longer needed (no waiting room)
-- Rewrote game-over-screen.tsx: Added embedded scoreboard with leaderboard toggle, crown/medal/award icons for top 3, highlights current player
-- Updated game-dashboard.tsx: Replaced `players` state with `leaderboard` state, replaced Team panel in RightPanel with Scoreboard panel, updated header title to "Service Desk Sim"
-- Updated room API route: Removed PATCH handler (join room), added `role` parameter to POST, hardcoded `gameMode: 'SOLO'`
-- Removed `PlayerData` interface from game-dashboard.tsx (no longer needed)
-- Fixed `gameMode is not defined` error in room API route
-- All APIs tested and working: room creation, game start, ticket generation, leaderboard
+- Created POST /api/team - team creation
+- Created POST /api/game/start - starts game with 5 client messages
+- Created GET /api/game/[id] - returns full game state with messages and documents
+- Created POST /api/game/[id]/submit - scoring logic per round with feedback
+- Created GET /api/leaderboard - returns completed teams sorted by score
+- Fixed API response shapes to match frontend expectations
+- Fixed content double-serialization issue in submit endpoint
 
 Stage Summary:
-- Group mode completely removed from all frontend components and API routes
-- Flow simplified: Landing → (auto-start game) → Game Dashboard → Game Over (with scoreboard)
-- Scoreboard visible in both game dashboard (right panel) and game over screen
-- Page title changed to "Role Web play - determine and address client support issues"
-- Lint passes clean, all APIs return 200/201
-- Ready for Vercel free plan deployment (SQLite works in dev; for Vercel production, will need Neon Postgres)
+- 5 API routes fully functional
+- Scoring: R1(+10 for service+timeframe), R2(+5 for additions, -10 if no amend), R3(+20 for all fields, -15 for verbal approval), R4(+15 for training+support, -10 no training), R5(+15 for docs+specifics)
+
+---
+Task ID: 4-5-6
+Agent: Subagent (full-stack-developer)
+Task: Phases 4-6 - Frontend UI, State Management, Polish & Gamification
+
+Work Log:
+- Created src/lib/game-types.ts with types, constants, and round configurations
+- Created src/components/game/landing-screen.tsx with team creation form
+- Created src/components/game/chat-panel.tsx with chat-style client messages and verbal trap warnings
+- Created src/components/game/document-panel.tsx with dynamic form per round
+- Created src/components/game/round-timer.tsx with 5-min countdown and color warnings
+- Created src/components/game/feedback-modal.tsx with points feedback dialog
+- Created src/components/game/leaderboard.tsx with ranked teams dialog
+- Created src/components/game/game-over-screen.tsx with animated score and round summary
+- Created src/components/game/game-screen.tsx with two-column layout and header
+- Created src/app/page.tsx as main page with screen routing
+- Generated game logo image at public/game-logo.png
+- Added framer-motion animations throughout
+- Fixed timer bugs, lint issues, and API/frontend alignment issues
+
+Stage Summary:
+- Complete game UI with landing, game, and game over screens
+- Responsive two-column layout with chat + document panels
+- Timer, verbal trap warnings, score animations, leaderboard
+- All lint checks pass, page renders successfully
